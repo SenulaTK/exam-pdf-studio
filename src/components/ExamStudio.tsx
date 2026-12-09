@@ -220,8 +220,8 @@ export function ExamStudio() {
 
   const renderPageToBase64Jpeg = async (page: PDFPageProxy): Promise<string> => {
     const baseViewport = page.getViewport({ scale: 1 });
-    const targetWidth = 1400;
-    const renderScale = Math.min(2.5, Math.max(1.2, targetWidth / baseViewport.width));
+    const targetWidth = 1024;
+    const renderScale = Math.min(2.0, Math.max(1.0, targetWidth / baseViewport.width));
     const viewport = page.getViewport({ scale: renderScale });
 
     const canvas = document.createElement("canvas");
@@ -231,7 +231,7 @@ export function ExamStudio() {
     if (!ctx) throw new Error("Canvas context unavailable");
 
     await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
     return dataUrl.split(",")[1];
   };
 
@@ -239,44 +239,68 @@ export function ExamStudio() {
     if (!session || pdfPages.length === 0) return;
     setErrorBanner(null);
     setIsAnalyzing(true);
-    setAnalyzeProgress({ current: 0, total: pdfPages.length });
+    const total = pdfPages.length;
+    setAnalyzeProgress({ current: 0, total });
 
     try {
-      const allElements: ExamElement[] = [];
-      for (let i = 0; i < pdfPages.length; i++) {
-        setAnalyzeProgress({ current: i + 1, total: pdfPages.length });
-        const imageBase64 = await renderPageToBase64Jpeg(pdfPages[i]);
-        const res = await fetch("/api/analyze-page", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            imageBase64,
-            mimeType: "image/jpeg",
-            pageNumber: i + 1,
-            totalPages: pdfPages.length,
-            model: settings.model,
-            apiKey: settings.apiKey || undefined,
-          }),
-        });
+      const CONCURRENCY = 4;
+      let nextIndex = 0;
+      let completed = 0;
+      const resultsByPage = new Map<number, ExamElement[]>();
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `Failed on page ${i + 1}`);
-        }
-        if (Array.isArray(data.elements)) {
-          allElements.push(...data.elements);
-        }
-      }
+      const worker = async () => {
+        while (nextIndex < total) {
+          const idx = nextIndex++;
+          const pageNumber = idx + 1;
+          const imageBase64 = await renderPageToBase64Jpeg(pdfPages[idx]);
+          const res = await fetch("/api/analyze-page", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              imageBase64,
+              mimeType: "image/jpeg",
+              pageNumber,
+              totalPages: total,
+              model: settings.model,
+              apiKey: settings.apiKey || undefined,
+            }),
+          });
 
-      setSession((prev) =>
-        prev
-          ? {
-              ...prev,
-              elements: allElements,
-              updatedAt: Date.now(),
-            }
-          : prev
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || `Failed on page ${pageNumber}`);
+          }
+
+          resultsByPage.set(
+            pageNumber,
+            Array.isArray(data.elements) ? data.elements : []
+          );
+          completed++;
+          setAnalyzeProgress({ current: completed, total });
+
+          // Progressively merge completed pages so the user can start answering immediately
+          const merged: ExamElement[] = [];
+          for (let p = 1; p <= total; p++) {
+            const pageEls = resultsByPage.get(p);
+            if (pageEls) merged.push(...pageEls);
+          }
+          setSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  elements: merged,
+                  updatedAt: Date.now(),
+                }
+              : prev
+          );
+        }
+      };
+
+      const workers = Array.from(
+        { length: Math.min(CONCURRENCY, total) },
+        () => worker()
       );
+      await Promise.all(workers);
     } catch (err) {
       setErrorBanner(
         err instanceof Error ? err.message : "Failed to analyze PDF with Gemma 4."
@@ -293,11 +317,13 @@ export function ExamStudio() {
     setIsGrading(true);
 
     try {
-      const pageImages: { page: number; imageBase64: string }[] = [];
-      for (let i = 0; i < Math.min(pdfPages.length, 6); i++) {
-        const imageBase64 = await renderPageToBase64Jpeg(pdfPages[i]);
-        pageImages.push({ page: i + 1, imageBase64 });
-      }
+      const pageCountToAttach = Math.min(pdfPages.length, 6);
+      const pageImages = await Promise.all(
+        Array.from({ length: pageCountToAttach }, async (_, i) => ({
+          page: i + 1,
+          imageBase64: await renderPageToBase64Jpeg(pdfPages[i]),
+        }))
+      );
 
       const res = await fetch("/api/grade-exam", {
         method: "POST",

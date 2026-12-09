@@ -81,11 +81,11 @@ export function SettingsDialog({
             onChange={(e) => setModel(e.target.value as GemmaModelId)}
             className="w-full rounded-lg border border-[var(--surface-border)] bg-[var(--surface-bg)] px-3 py-2 text-sm"
           >
-            <option value="gemma-4-31b-it">
-              gemma-4-31b-it (31B Dense — Best Vision &amp; Grading)
-            </option>
             <option value="gemma-4-26b-a4b-it">
-              gemma-4-26b-a4b-it (26B MoE — Faster)
+              gemma-4-26b-a4b-it (26B MoE — Fastest, Recommended)
+            </option>
+            <option value="gemma-4-31b-it">
+              gemma-4-31b-it (31B Dense — Maximum Accuracy)
             </option>
           </select>
         </div>

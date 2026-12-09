@@ -7,7 +7,7 @@ const STORE_PDFS = "pdfs";
 const SETTINGS_KEY = "exampaper-studio-settings";
 
 const DEFAULT_SETTINGS: AppSettings = {
-  model: "gemma-4-31b-it",
+  model: "gemma-4-26b-a4b-it",
   apiKey: "",
   examDurationMinutes: 0,
 };
