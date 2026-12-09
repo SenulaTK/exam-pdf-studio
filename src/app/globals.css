@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  color-scheme: light dark;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --surface-bg-light: #f4f5f7;
+  --surface-bg-dark: #0e1116;
+  --surface-panel-light: #ffffff;
+  --surface-panel-dark: #161b22;
+  --surface-fg-light: #111827;
+  --surface-fg-dark: #e6edf3;
+  --surface-muted-light: #6b7280;
+  --surface-muted-dark: #8b949e;
+  --surface-border-light: #e2e5ea;
+  --surface-border-dark: #2d333b;
+
+  --brand-light: #2563eb;
+  --brand-dark: #60a5fa;
+
+  --surface-bg: var(--surface-bg-light);
+  --surface-panel: var(--surface-panel-light);
+  --surface-fg: var(--surface-fg-light);
+  --surface-muted: var(--surface-muted-light);
+  --surface-border: var(--surface-border-light);
+  --brand: var(--brand-light);
+  --scrollbar-track: #eef0f3;
+  --scrollbar-thumb: #9ca3af;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --surface-bg: var(--surface-bg-dark);
+    --surface-panel: var(--surface-panel-dark);
+    --surface-fg: var(--surface-fg-dark);
+    --surface-muted: var(--surface-muted-dark);
+    --surface-border: var(--surface-border-dark);
+    --brand: var(--brand-dark);
+    --scrollbar-track: #161b22;
+    --scrollbar-thumb: #4b5563;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@supports (color: light-dark(white, black)) {
+  :root {
+    --surface-bg: light-dark(var(--surface-bg-light), var(--surface-bg-dark));
+    --surface-panel: light-dark(var(--surface-panel-light), var(--surface-panel-dark));
+    --surface-fg: light-dark(var(--surface-fg-light), var(--surface-fg-dark));
+    --surface-muted: light-dark(var(--surface-muted-light), var(--surface-muted-dark));
+    --surface-border: light-dark(var(--surface-border-light), var(--surface-border-dark));
+    --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --scrollbar-track: light-dark(#eef0f3, #161b22);
+    --scrollbar-thumb: light-dark(#9ca3af, #4b5563);
+  }
+}
+
+:root {
+  accent-color: var(--brand);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@theme inline {
+  --color-background: var(--surface-bg);
+  --color-foreground: var(--surface-fg);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Native <dialog> modal scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
